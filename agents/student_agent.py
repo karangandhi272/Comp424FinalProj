@@ -20,6 +20,7 @@ class StudentAgent(Agent):
         super().__init__()
         self.name = "StudentAgent"
         self.DEPTHLIMIT = 3
+        self.VERBOSE = True
         self.depthsReached = []
         self.WINVALUE = 1000000
         self.startTime = 0
@@ -117,6 +118,7 @@ class StudentAgent(Agent):
                 
     def startSearch(self, board, reserves, player, opponent): 
             self.checkSearch()
+            self.lastBestVal = float('-inf')
             bestMove = None 
             bestval = float('-inf')
             moves = list(get_valid_moves(board, reserves, player))
@@ -135,6 +137,7 @@ class StudentAgent(Agent):
                 execute_move(nboard, nreserves, player, move)
                 winner = check_winner(nboard, player)
                 if winner == player: 
+                    self.lastBestVal = self.WINVALUE
                     return move
                 elif winner == opponent: 
                     val = -self.WINVALUE
@@ -147,7 +150,8 @@ class StudentAgent(Agent):
     
             if bestMove == None: 
                 return random_move(board,reserves,player)
-
+            
+            self.lastBestVal = bestval
             return bestMove
 
         
@@ -180,9 +184,18 @@ class StudentAgent(Agent):
             except StopSearch: 
                 break
 
+            if self.lastBestVal > self.WINVALUE - 50:    # a forced win was found
+                if self.VERBOSE:
+                    plies = int(self.WINVALUE - self.lastBestVal) + 1
+                    past = self.depthsReached + [d]       # current turn isn't appended yet
+                    avg = sum(past) / len(past)
+                    if plies > 1: 
+                        print(f"[{self.name}] turn {len(past)}: winning move found, "
+                            f"(depth {d}, avg depth {avg:.2f})")
+                        
+                break
+
         self.depthsReached.append(completedDepth)
         avg = sum(self.depthsReached) / len(self.depthsReached)
-        print(f"[{self.name}] turn {len(self.depthsReached)}: depth {completedDepth}, "
-              f"avg {avg:.2f}, time {time.perf_counter() - self.startTime:.2f}s")
 
         return bestMove
