@@ -42,36 +42,29 @@ class StudentAgent(Agent):
         owners, size = top_view(board)
         owners = owners.tolist()
         size = size.tolist()
-        total = 0 
-        for win in self.live: 
-            p = 0 
-            o = 0
-            playermult = 1 
-            opponentmult = 1
-            add = 0 
-            sub = 0 
-            for (r,c) in win: 
-                if owners[r][c] == player: 
-                    #int8 array to small causing overflow
-                    playermult += int(size[r][c])
-                    p += 1 
-                if owners[r][c] == opponent: 
-                    o += 1 
-                    opponentmult += int(size[r][c])
+        W = (0, 1, 5, 40)
+        total = 0
+        for win in self.live:
+            p = o = 0
+            for (r, c) in win:
+                v = owners[r][c]
+                if v == player:
+                    p += 1
+                elif v == opponent:
+                    o += 1
+            if p and not o:
+                total += W[p]
+            elif o and not p:
+                total -= W[o]
 
-
-            if p==2: 
-                add +=1 
-            elif p==3: 
-                add += 10 
-            add*=playermult
-            if o == 2: 
-                sub -= 1
-            elif o == 3: 
-                sub -= 10
-            sub*=opponentmult
-            total += add + sub
                 
+        for r in range(BOARD_SIZE):
+            for c in range(BOARD_SIZE):
+                if size[r][c] == LARGE:
+                    if owners[r][c] == player:
+                        total += 2
+                    elif owners[r][c] == opponent:
+                        total -= 2
         return total
 
 
