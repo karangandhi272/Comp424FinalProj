@@ -31,6 +31,8 @@ class StudentAgent(Agent):
         self.live = []                 # lines that do not cross the obstacle (set each turn in step)
         self.TT_EXACT, self.TT_LOWER, self.TT_UPPER = 0, 1, 2
 
+        self.totalNodes = 0           
+        self.depthNodes = {}     
 
     def checkSearch(self): 
         if time.perf_counter() > 1.6 + self.startTime: 
@@ -112,6 +114,7 @@ class StudentAgent(Agent):
     def searchNode(self, board, a, b, depth, reserves, player, opponent, maximizing):
         """Alpha-beta value from the root player's point of view.
         maximizing is True when it is the root player's turn, False when it is the opponent's."""
+        self.totalNodes += 1
         self.checkSearch()
         remaining = self.DEPTHLIMIT - depth
         if remaining == 0:
@@ -133,10 +136,13 @@ class StudentAgent(Agent):
                     return val
         alphaOrig, betaOrig = a, b
         moves = get_valid_moves(board, reserves, mover)
+        # Move ordering 
+        
         moves.sort(key=lambda m: -m.size)
         if ttMove is not None and ttMove in moves:
             moves.remove(ttMove)
             moves.insert(0, ttMove)
+            
         best = float('-inf') if maximizing else float('inf')
         bestMove = None
         for move in moves:
@@ -173,15 +179,19 @@ class StudentAgent(Agent):
         return best
 
     def startSearch(self, board, reserves, player, opponent):
+        self.totalNodes += 1 
         self.checkSearch()
         self.lastBestVal = float('-inf')
         bestMove = None
         bestval = float('-inf')
         moves = list(get_valid_moves(board, reserves, player))
+
+        
         moves.sort(key=lambda m: -m.size)
         if self.prevBest in moves:
             moves.remove(self.prevBest)
             moves.insert(0, self.prevBest)
+            
         for move in moves:
             nboard, nreserves = copy_state(board, reserves)
             execute_move(nboard, nreserves, player, move)
@@ -228,6 +238,8 @@ class StudentAgent(Agent):
         # TODO: replace with your search. Keep (time.perf_counter() - start) < STEP_TIME_LIMIT - margin.
         bestMove = None 
         completedDepth = 0
+        nodesBefore = self.totalNodes
+
 
         for d in range(2,10): 
             self.DEPTHLIMIT = d
@@ -235,10 +247,23 @@ class StudentAgent(Agent):
                 bestMove = self.startSearch( board, reserves, player, opponent)
                 completedDepth = d    
                 self.prevBest = bestMove
+
+                self.depthNodes.setdefault(d, []).append(self.totalNodes - nodesBefore)
+
             except StopSearch: 
                 break
 
             if self.lastBestVal > self.WINVALUE - 50:    # a forced win was found
+                if self.VERBOSE:
+                    plies = int(self.WINVALUE - self.lastBestVal) + 1
+                    past = self.depthsReached + [d]
+                    avg = sum(past) / len(past)
+                    if plies > 1: 
+                        print(f"[{self.name}] turn {len(past)}: winning move found, "
+                            f"(depth {d}, avg depth {avg:.2f}), total nodes visited: {self.totalNodes}")
+                        stats = ", ".join(f"d{k}: {sum(v)/len(v):.0f} avg over {len(v)} turns"
+                                          for k, v in sorted(self.depthNodes.items()))
+                        print(f"  Average nodes per depth: {stats}")
                 break
 
         self.depthsReached.append(completedDepth)
